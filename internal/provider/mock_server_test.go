@@ -153,7 +153,7 @@ func setupDiskHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, disk)
@@ -208,7 +208,7 @@ func setupPublicIPHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, pip)
@@ -261,7 +261,7 @@ func setupSecurityGroupHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, sg)
@@ -323,7 +323,7 @@ func setupPlacementGroupHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, pg)
@@ -380,7 +380,7 @@ func setupBucketHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, bucket)
@@ -440,7 +440,7 @@ func setupBucketServiceAccountHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, sa)
@@ -519,7 +519,7 @@ func setupProjectHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, project)
@@ -622,7 +622,7 @@ func setupVirtualMachineHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, vm)
@@ -705,7 +705,7 @@ func setupDiskAttachmentHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, attachment)
@@ -785,7 +785,7 @@ func setupThinkInstanceHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, instance)
@@ -972,7 +972,7 @@ func setupServiceAccountHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, sa)
@@ -1039,7 +1039,7 @@ func setupServiceAccountCredentialHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, cred)
@@ -1169,7 +1169,7 @@ func setupCatchAll(ms *mockServer) {
 			strings.HasPrefix(r.URL.Path, "/iam/") ||
 			strings.HasPrefix(r.URL.Path, "/think/") {
 			w.WriteHeader(http.StatusNotFound)
-			w.Write([]byte(`{"error":"not found"}`))
+			w.Write([]byte(`{"reason":"NotFound"}`))
 			return
 		}
 		w.WriteHeader(http.StatusOK)

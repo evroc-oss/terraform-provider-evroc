@@ -62,7 +62,7 @@ func setupLoadBalancerHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, lb)
@@ -111,7 +111,7 @@ func setupBackendPoolHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, pool)
@@ -177,7 +177,7 @@ func setupBackendServiceHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, svc)
@@ -232,7 +232,7 @@ func setupL4RouteHandlers(ms *mockServer, name string) {
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(resourcePath) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, route)

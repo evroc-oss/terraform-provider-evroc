@@ -380,7 +380,8 @@ func TestLoadBalancerListenerValidation(t *testing.T) {
 		{"HTTPS requires a certificate", "HTTPS", false, true},
 		{"TCP forbids TLS", "TCP", true, true},
 		{"HTTP forbids TLS", "HTTP", true, true},
-		{"TLS protocol is unsupported", "TLS", true, true},
+		{"TLS", "TLS", false, false},
+		{"TLS forbids a certificate", "TLS", true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := loadBalancerTestConfig(false)
@@ -442,14 +443,17 @@ func TestLoadBalancerListenerUnknownValues(t *testing.T) {
 }
 
 func TestLoadBalancerListenerMultipleRoutes(t *testing.T) {
-	for _, protocol := range []string{"TCP", "HTTP", "HTTPS"} {
+	for _, protocol := range []string{"TCP", "HTTP", "HTTPS", "TLS"} {
 		t.Run(protocol, func(t *testing.T) {
 			cfg := loadBalancerTestConfig(false)
 			listener := cfg["listener"].([]interface{})[0].(map[string]interface{})
 			listener["protocol"] = protocol
-			routeKind := "l4Routes"
-			if protocol != "TCP" {
-				routeKind = "httpRoutes"
+			routeKind := "httpRoutes"
+			switch protocol {
+			case "TCP":
+				routeKind = "l4Routes"
+			case "TLS":
+				routeKind = "tlsRoutes"
 			}
 			listener["route_refs"] = []interface{}{
 				"/loadbalancer/projects/test-project/regions/se-sto/" + routeKind + "/one",

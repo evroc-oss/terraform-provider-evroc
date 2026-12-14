@@ -139,7 +139,7 @@ func newCustomDiskImageMock(t *testing.T, ms *mockServer, name string) *customDi
 		switch r.Method {
 		case http.MethodGet:
 			if ms.isDeleted(base + "/" + name) {
-				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+				respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 				return
 			}
 			respondJSON(w, http.StatusOK, m.stored)

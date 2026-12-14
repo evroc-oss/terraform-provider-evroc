@@ -486,13 +486,13 @@ func TestProviderSchema(t *testing.T) {
 	}
 
 	// Verify resource count
-	expectedResources := 27
+	expectedResources := 28
 	if len(p.ResourcesMap) != expectedResources {
 		t.Errorf("expected %d resources, got %d", expectedResources, len(p.ResourcesMap))
 	}
 
 	// Verify data source count
-	expectedDataSources := 36
+	expectedDataSources := 37
 	if len(p.DataSourcesMap) != expectedDataSources {
 		t.Errorf("expected %d data sources, got %d", expectedDataSources, len(p.DataSourcesMap))
 	}
@@ -520,6 +520,7 @@ func TestProviderSchema(t *testing.T) {
 		"evroc_lb_backend_service",
 		"evroc_lb_l4_route",
 		"evroc_lb_http_route",
+		"evroc_lb_tls_route",
 		"evroc_lb_certificate",
 	}
 	for _, name := range expectedResourceNames {
@@ -558,6 +559,7 @@ func TestProviderSchema(t *testing.T) {
 		"evroc_lb_backend_service",
 		"evroc_lb_l4_route",
 		"evroc_lb_http_route",
+		"evroc_lb_tls_route",
 		"evroc_lb_certificate",
 	}
 	for _, name := range expectedDataSourceNames {

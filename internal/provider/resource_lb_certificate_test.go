@@ -63,7 +63,7 @@ func TestLBCertificateUploadAndRead(t *testing.T) {
 	certificate := &lbtypes.Loadbalancercertificate{
 		Metadata: mockLoadBalancer("web").Metadata,
 		Status: lbtypes.LoadbalancercertificateStatus{
-			Conditions:                   &[]lbtypes.LoadbalancercertificateStatusConditionsItem{{Type: "Ready", Status: lbtypes.True}},
+			Conditions:                   &[]lbtypes.LoadbalancercertificateStatusConditionsItem{{Type: "Ready", Status: lbtypes.LoadbalancercertificateStatusConditionsItemStatusTrue}},
 			CertificateSha256Fingerprint: &pair.fingerprint, PublicKeySha256Fingerprint: &pair.publicKeyFingerprint, NotAfter: &expires,
 		},
 	}
@@ -86,7 +86,7 @@ func TestLBCertificateUploadAndRead(t *testing.T) {
 	missing := false
 	ms.mux.HandleFunc(path+"/web", func(w http.ResponseWriter, r *http.Request) {
 		if missing {
-			respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+			respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 			return
 		}
 		respondJSON(w, http.StatusOK, certificate)
@@ -141,9 +141,9 @@ func TestLBCertificateReadinessRequiresCurrentContent(t *testing.T) {
 		name, leaf, key string
 		ready           lbtypes.LoadbalancercertificateStatusConditionsItemStatus
 	}{
-		{"stale leaf", "old-leaf", "current-key", lbtypes.True},
-		{"stale key", "current-leaf", "old-key", lbtypes.True},
-		{"not ready", "current-leaf", "current-key", lbtypes.False},
+		{"stale leaf", "old-leaf", "current-key", lbtypes.LoadbalancercertificateStatusConditionsItemStatusTrue},
+		{"stale key", "current-leaf", "old-key", lbtypes.LoadbalancercertificateStatusConditionsItemStatusTrue},
+		{"not ready", "current-leaf", "current-key", lbtypes.LoadbalancercertificateStatusConditionsItemStatusFalse},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ms, config := newLBTest(t)
@@ -151,7 +151,7 @@ func TestLBCertificateReadinessRequiresCurrentContent(t *testing.T) {
 			ms.mux.HandleFunc("/loadbalancer/v1alpha2/projects/test-project/regions/se-sto/loadBalancerCertificates/web", func(w http.ResponseWriter, r *http.Request) {
 				leaf, key, ready := tc.leaf, tc.key, tc.ready
 				if observations > 0 {
-					leaf, key, ready = "current-leaf", "current-key", lbtypes.True
+					leaf, key, ready = "current-leaf", "current-key", lbtypes.LoadbalancercertificateStatusConditionsItemStatusTrue
 				}
 				observations++
 				respondJSON(w, http.StatusOK, &lbtypes.Loadbalancercertificate{Metadata: mockLoadBalancer("web").Metadata, Status: lbtypes.LoadbalancercertificateStatus{
@@ -220,7 +220,7 @@ func TestLBCertificateRepairsExternalContentChange(t *testing.T) {
 	certificate := &lbtypes.Loadbalancercertificate{
 		Metadata: mockLoadBalancer("web").Metadata, Spec: lbtypes.LoadbalancercertificateSpec{},
 		Status: lbtypes.LoadbalancercertificateStatus{
-			Conditions:                   &[]lbtypes.LoadbalancercertificateStatusConditionsItem{{Type: "Ready", Status: lbtypes.True}},
+			Conditions:                   &[]lbtypes.LoadbalancercertificateStatusConditionsItem{{Type: "Ready", Status: lbtypes.LoadbalancercertificateStatusConditionsItemStatusTrue}},
 			CertificateSha256Fingerprint: &external.fingerprint, PublicKeySha256Fingerprint: &external.publicKeyFingerprint,
 		},
 	}

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -26,6 +27,7 @@ import (
 	thinktypes "github.com/evroc-oss/evroc-go-sdk/types/think"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
 // diskImageState preserves scoped custom image references while retaining the
@@ -239,6 +241,14 @@ func customDiskImageSizeGB(size computetypes.CustomDiskImageSpecDefaultDiskSize)
 // (starts with "/"). Plain resource names don't start with "/".
 func isFQID(s string) bool {
 	return len(s) > 0 && s[0] == '/'
+}
+
+// validateFQID requires a regional fully qualified ID of the given domain and
+// resource type, e.g. /loadbalancer/projects/<p>/regions/<r>/backendServices/<name>.
+func validateFQID(domain, resourceType string) schema.SchemaValidateDiagFunc {
+	format := fmt.Sprintf("/%s/projects/<project>/regions/<region>/%s/<name>", domain, resourceType)
+	pattern := regexp.MustCompile(fmt.Sprintf(`^/%s/projects/[^/]+/regions/[^/]+/%s/[^/]+$`, domain, resourceType))
+	return validation.ToDiagFunc(validation.StringMatch(pattern, "must be a fully qualified ID: "+format))
 }
 
 // suppressFQIDDiff is a DiffSuppressFunc that treats a plain resource name

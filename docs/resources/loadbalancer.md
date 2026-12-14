@@ -3,12 +3,12 @@
 page_title: "evroc_loadbalancer Resource - evroc"
 subcategory: ""
 description: |-
-  Provides an evroc load balancer with TCP, HTTP, and HTTPS listeners for distributing traffic across backend services.
+  Provides an evroc load balancer with TCP, HTTP, HTTPS, and TLS listeners for distributing traffic across backend services.
 ---
 
 # evroc_loadbalancer (Resource)
 
-Provides an evroc load balancer with TCP, HTTP, and HTTPS listeners for distributing traffic across backend services.
+Provides an evroc load balancer with TCP, HTTP, HTTPS, and TLS listeners for distributing traffic across backend services.
 
 
 If `backend_network` is omitted, the load balancer attaches to the default VPC
@@ -65,13 +65,35 @@ listener {
 ```
 
 The route, certificate, and load balancer must share a project and region.
-HTTPS terminates TLS and forwards HTTP requests to the backend service. For TLS
-passthrough, use a TCP listener and an L4 route to your application's TLS port.
-The `TLS` listener protocol is not supported. HTTP listeners do not redirect to
-HTTPS automatically.
+HTTPS terminates TLS and forwards HTTP requests to the backend service. HTTP
+listeners do not redirect to HTTPS automatically.
 
 See the [complete HTTPS example](https://github.com/evroc-oss/terraform-provider-evroc/tree/main/examples/https-loadbalancer)
 for backend services, certificate content, and request verification.
+
+## TLS listeners
+
+Use `protocol = "TLS"` with `evroc_lb_tls_route` references in `route_refs` to
+pass encrypted connections through to backends that terminate TLS themselves.
+The load balancer picks the route whose hostname matches the server name (SNI)
+the client sends, so several TLS services can share one address and port:
+
+```terraform
+listener {
+  name     = "tls"
+  protocol = "TLS"
+  port     = 443
+  route_refs = [
+    evroc_lb_tls_route.app.fqid,
+    evroc_lb_tls_route.api.fqid,
+  ]
+}
+```
+
+A TLS listener takes no `tls` block, because the load balancer holds no
+certificate. Connections whose server name matches no route are rejected. To
+pass all TLS traffic on a port to one backend service regardless of server name,
+use a TCP listener and an L4 route instead.
 
 ## Import and migration
 
@@ -126,13 +148,13 @@ address must stay the same.
 Required:
 
 - `port` (Number) Frontend port that the load balancer listens on.
-- `protocol` (String) Listener protocol: TCP, HTTP, or HTTPS. HTTPS terminates TLS using the configured certificate.
-- `route_refs` (Set of String) Route references: L4 routes for TCP, or HTTP routes for HTTP and HTTPS. Routes must be in the same project and region.
+- `protocol` (String) Listener protocol: TCP, HTTP, HTTPS, or TLS. HTTPS terminates TLS using the configured certificate. TLS passes the encrypted connection through to the backend selected by server name (SNI).
+- `route_refs` (Set of String) Route references: L4 routes for TCP, HTTP routes for HTTP and HTTPS, or TLS routes for TLS. Routes must be in the same project and region.
 
 Optional:
 
 - `name` (String) Name for this listener (e.g., 'web', 'api'). Must be unique per load balancer.
-- `tls` (Block List, Max: 1) TLS termination settings. Required for HTTPS and forbidden for TCP and HTTP. (see [below for nested schema](#nestedblock--listener--tls))
+- `tls` (Block List, Max: 1) TLS termination settings. Required for HTTPS and forbidden for TCP, HTTP, and TLS. (see [below for nested schema](#nestedblock--listener--tls))
 
 <a id="nestedblock--listener--tls"></a>
 ### Nested Schema for `listener.tls`
