@@ -377,6 +377,8 @@ func checkLBL7Destroy(s *terraform.State) error {
 			_, err = client.LoadBalancer().LoadBalancerCertificates().Get(ctx, state.Primary.ID)
 		case "evroc_lb_http_route":
 			_, err = client.LoadBalancer().HTTPRoutes().Get(ctx, state.Primary.ID)
+		case "evroc_lb_tls_route":
+			_, err = client.LoadBalancer().TLSRoutes().Get(ctx, state.Primary.ID)
 		case "evroc_lb_backend_service":
 			_, err = client.LoadBalancer().BackendServices().Get(ctx, state.Primary.ID)
 		case "evroc_lb_backend_pool":

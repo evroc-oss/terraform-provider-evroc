@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-09
+
+### Added
+- `evroc_lb_tls_route` resource and data source: route TLS connections by server name (SNI) to backend services that terminate TLS themselves
+- `evroc_loadbalancer`: `TLS` listeners for TLS passthrough, referencing `evroc_lb_tls_route`
+
+### Changed
+- Use evroc Go SDK v0.13.0
+
+### Security
+- Build with Go 1.26.12 and `golang.org/x/net` v0.64.0 to fix `net/http` and HTTP/2 issues (GO-2026-7049, GO-2026-7051, GO-2026-7052).
+
 ## [0.11.0] - 2026-11-16
 
 ### Added
@@ -324,7 +336,7 @@ Initial public release of the evroc Terraform Provider.
 - Terraform Plugin SDK v2.40.0
 - Go 1.25.0
 
-[Unreleased]: https://github.com/evroc-oss/terraform-provider-evroc/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/evroc-oss/terraform-provider-evroc/compare/v0.12.0...HEAD
 [0.11.0]: https://github.com/evroc-oss/terraform-provider-evroc/releases/tag/v0.11.0
 [0.10.2]: https://github.com/evroc-oss/terraform-provider-evroc/releases/tag/v0.10.2
 [0.10.1]: https://github.com/evroc-oss/terraform-provider-evroc/releases/tag/v0.10.1
@@ -347,3 +359,4 @@ Initial public release of the evroc Terraform Provider.
 [0.9.4]: https://github.com/evroc-oss/terraform-provider-evroc/releases/tag/v0.9.4
 [0.9.8]: https://github.com/evroc-oss/terraform-provider-evroc/releases/tag/v0.9.8
 [0.10.0]: https://github.com/evroc-oss/terraform-provider-evroc/releases/tag/v0.10.0
+[0.12.0]: https://github.com/evroc-oss/terraform-provider-evroc/releases/tag/v0.12.0

@@ -34,8 +34,8 @@ func loadbalancerListenerResource() *schema.Resource {
 			"protocol": {
 				Type:             schema.TypeString,
 				Required:         true,
-				Description:      "Listener protocol: TCP, HTTP, or HTTPS. HTTPS terminates TLS using the configured certificate.",
-				ValidateDiagFunc: validation.ToDiagFunc(validation.StringInSlice([]string{string(lbtypes.TCP), string(lbtypes.HTTP), string(lbtypes.HTTPS)}, false)),
+				Description:      "Listener protocol: TCP, HTTP, HTTPS, or TLS. HTTPS terminates TLS using the configured certificate. TLS passes the encrypted connection through to the backend selected by server name (SNI).",
+				ValidateDiagFunc: validation.ToDiagFunc(validation.StringInSlice([]string{string(lbtypes.TCP), string(lbtypes.HTTP), string(lbtypes.HTTPS), string(lbtypes.TLS)}, false)),
 			},
 			"port": {
 				Type:             schema.TypeInt,
@@ -46,7 +46,7 @@ func loadbalancerListenerResource() *schema.Resource {
 			"route_refs": {
 				Type:        schema.TypeSet,
 				Required:    true,
-				Description: "Route references: L4 routes for TCP, or HTTP routes for HTTP and HTTPS. Routes must be in the same project and region.",
+				Description: "Route references: L4 routes for TCP, HTTP routes for HTTP and HTTPS, or TLS routes for TLS. Routes must be in the same project and region.",
 				Elem: &schema.Schema{
 					Type: schema.TypeString,
 				},
@@ -55,7 +55,7 @@ func loadbalancerListenerResource() *schema.Resource {
 				Type:        schema.TypeList,
 				Optional:    true,
 				MaxItems:    1,
-				Description: "TLS termination settings. Required for HTTPS and forbidden for TCP and HTTP.",
+				Description: "TLS termination settings. Required for HTTPS and forbidden for TCP, HTTP, and TLS.",
 				Elem: &schema.Resource{Schema: map[string]*schema.Schema{
 					loadBalancerCertificateRefKey: {
 						Type:             schema.TypeString,
@@ -72,7 +72,7 @@ func loadbalancerListenerResource() *schema.Resource {
 
 func resourceLoadBalancer() *schema.Resource {
 	return &schema.Resource{
-		Description:   "Provides an evroc load balancer with TCP, HTTP, and HTTPS listeners for distributing traffic across backend services.",
+		Description:   "Provides an evroc load balancer with TCP, HTTP, HTTPS, and TLS listeners for distributing traffic across backend services.",
 		CustomizeDiff: validateLoadBalancerListeners,
 
 		CreateContext: resourceLoadBalancerCreate,
@@ -495,8 +495,12 @@ func validateLoadBalancerListeners(_ context.Context, d *schema.ResourceDiff, _ 
 		}
 		ports[port] = true
 		hasTLS := len(listener["tls"].([]interface{})) > 0
-		if (listener["protocol"].(string) == string(lbtypes.HTTPS)) != hasTLS {
-			return fmt.Errorf("listener TLS settings are required for HTTPS and forbidden for TCP and HTTP")
+		protocol := listener["protocol"].(string)
+		if protocol == string(lbtypes.HTTPS) && !hasTLS {
+			return fmt.Errorf("listener TLS settings are required for HTTPS")
+		}
+		if protocol != string(lbtypes.HTTPS) && hasTLS {
+			return fmt.Errorf("listener TLS settings are forbidden for %s", protocol)
 		}
 	}
 	return nil

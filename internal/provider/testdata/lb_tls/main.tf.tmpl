@@ -1,0 +1,104 @@
+resource "evroc_security_group" "backend" {
+  name = "{{.Name}}-sg"
+
+  rule {
+    name      = "exact"
+    direction = "Ingress"
+    protocol  = "TCP"
+    port      = 8443
+    remote_ip = "0.0.0.0/0"
+  }
+  rule {
+    name      = "wildcard"
+    direction = "Ingress"
+    protocol  = "TCP"
+    port      = 9443
+    remote_ip = "0.0.0.0/0"
+  }
+  rule {
+    name      = "egress"
+    direction = "Egress"
+    protocol  = "All"
+    remote_ip = "0.0.0.0/0"
+  }
+}
+
+resource "evroc_disk" "backend" {
+  name  = "{{.Name}}-disk"
+  size  = 100
+  image = "ubuntu-minimal.24-04.1"
+  zone  = "a"
+}
+
+resource "evroc_virtual_machine" "backend" {
+  name                   = "{{.Name}}-vm"
+  flavor                 = "a1a.s"
+  zone                   = "a"
+  boot_disk              = evroc_disk.backend.fqid
+  security_groups        = [evroc_security_group.backend.fqid]
+  cloud_config_user_data = {{printf "%q" .CloudInit}}
+}
+
+resource "evroc_lb_backend_pool" "test" {
+  name         = "{{.Name}}-pool"
+  backend_refs = [evroc_virtual_machine.backend.fqid]
+}
+
+resource "evroc_lb_backend_service" "exact" {
+  name                  = "{{.Name}}-exact"
+  port                  = 8443
+  backend_pool_ref      = evroc_lb_backend_pool.test.fqid
+  ip_protocol_selection = "IPv4"
+}
+
+resource "evroc_lb_backend_service" "wildcard" {
+  name                  = "{{.Name}}-wildcard"
+  port                  = 9443
+  backend_pool_ref      = evroc_lb_backend_pool.test.fqid
+  ip_protocol_selection = "IPv4"
+}
+
+resource "evroc_lb_tls_route" "exact" {
+  name                = "{{.Name}}-exact"
+  hostnames           = [{{printf "%q" .Hostname}}]
+  backend_service_ref = evroc_lb_backend_service.exact.fqid
+
+  user_labels = {
+    purpose = {{printf "%q" .Label}}
+  }
+}
+
+resource "evroc_lb_tls_route" "wildcard" {
+  name                = "{{.Name}}-wildcard"
+  hostnames           = ["*.wild.tls.example.test"]
+  backend_service_ref = evroc_lb_backend_service.wildcard.fqid
+}
+
+resource "evroc_public_ip" "test" {
+  name = "{{.Name}}-ip"
+}
+
+# One address and one TLS listener serve both backends, told apart by the
+# server name the client sends.
+resource "evroc_loadbalancer" "test" {
+  name          = "{{.Name}}-lb"
+  public_ip_ref = evroc_public_ip.test.fqid
+
+  listener {
+    name     = "tls"
+    protocol = "TLS"
+    port     = 443
+    route_refs = [
+      evroc_lb_tls_route.exact.fqid,
+      evroc_lb_tls_route.wildcard.fqid,
+    ]
+  }
+}
+
+data "evroc_lb_tls_route" "exact" {
+  name = evroc_lb_tls_route.exact.name
+}
+
+data "evroc_loadbalancer" "test" {
+  name = evroc_loadbalancer.test.name
+}

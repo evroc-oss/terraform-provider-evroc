@@ -60,7 +60,7 @@ func TestLBHTTPRouteMapping(t *testing.T) {
 	missing := false
 	ms.mux.HandleFunc(path+"/test-route", func(w http.ResponseWriter, r *http.Request) {
 		if missing {
-			respondJSON(w, http.StatusNotFound, map[string]string{"reason": "not found"})
+			respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 			return
 		}
 		respondJSON(w, http.StatusOK, route)

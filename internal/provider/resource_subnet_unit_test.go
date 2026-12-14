@@ -54,7 +54,7 @@ func TestResourceSubnetCreateWaitsForReady(t *testing.T) {
 				subnet := mockSubnet("test-subnet")
 				read := reads.Add(1)
 				if read == 1 && tc.notFound {
-					respondJSON(w, http.StatusNotFound, map[string]string{"message": "not found"})
+					respondJSON(w, http.StatusNotFound, map[string]string{"reason": "NotFound"})
 					return
 				}
 				ipv6 := "2001:db8::/64"
