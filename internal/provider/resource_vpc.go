@@ -192,7 +192,7 @@ func resourceVPCCreate(ctx context.Context, d *schema.ResourceData, meta interfa
 			}
 			if current.Status.Conditions != nil {
 				for _, condition := range *current.Status.Conditions {
-					if condition.Type == "Ready" && condition.Status == "True" {
+					if condition.Type == readyCondition && condition.Status == "True" {
 						return current, "ready", nil
 					}
 				}

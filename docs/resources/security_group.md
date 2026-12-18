@@ -51,7 +51,7 @@ Optional:
 - `port` (Number) Port number (0 for all ports). Only applicable when protocol is TCP or UDP.
 - `remote_ip` (String) Remote IP address or CIDR block. Mutually exclusive with remote_security_group and remote_subnet.
 - `remote_security_group` (String) Name or FQID of a remote security group to allow traffic to/from. Mutually exclusive with remote_ip and remote_subnet.
-- `remote_subnet` (String) Name of a remote subnet to allow traffic to/from. Mutually exclusive with remote_ip and remote_security_group.
+- `remote_subnet` (String) FQID of a remote subnet to allow traffic to/from. Mutually exclusive with remote_ip and remote_security_group.
 
 
 <a id="nestedblock--timeouts"></a>

@@ -7,9 +7,11 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	lbtypes "github.com/evroc-oss/evroc-go-sdk/types/loadbalancer"
 	"github.com/hashicorp/go-cty/cty"
@@ -110,14 +112,14 @@ func TestLoadBalancerBackendNetworkLifecycle(t *testing.T) {
 			if diags := resourceLoadBalancerCreate(ctx, d, config); diags.HasError() {
 				t.Fatal(diags)
 			}
-			checkNetwork(expandLoadBalancerBackendNetwork(d.Get("backend_network").([]interface{})))
+			checkNetwork(expandLoadBalancerNetwork(d.Get("backend_network").([]interface{})))
 			// Import must discover custom networking without prior configuration.
 			imported := res.TestResourceData()
 			imported.SetId("test-lb")
 			if diags := resourceLoadBalancerRead(ctx, imported, config); diags.HasError() {
 				t.Fatal(diags)
 			}
-			checkNetwork(expandLoadBalancerBackendNetwork(imported.Get("backend_network").([]interface{})))
+			checkNetwork(expandLoadBalancerNetwork(imported.Get("backend_network").([]interface{})))
 			if err := d.Set("user_labels", map[string]interface{}{"owner": "test"}); err != nil {
 				t.Fatal(err)
 			}
@@ -464,5 +466,256 @@ func TestLoadBalancerListenerMultipleRoutes(t *testing.T) {
 			}
 			checkLBValidation(t, resourceLoadBalancer(), cfg, false)
 		})
+	}
+}
+
+func internalLoadBalancerTestConfig() map[string]interface{} {
+	cfg := loadBalancerTestConfig(true)
+	delete(cfg, "public_ip_ref")
+	cfg["scheme"] = "Internal"
+	cfg["frontend_network"] = loadBalancerTestConfig(true)["backend_network"]
+	return cfg
+}
+
+func TestLoadBalancerInternalLifecycle(t *testing.T) {
+	ms, config := newLBTest(t)
+	res := resourceLoadBalancer()
+	cfg := internalLoadBalancerTestConfig()
+	lb := mockLoadBalancer("test-lb")
+	lb.Status.Networking = &lbtypes.LoadbalancerStatusNetworking{}
+	requireLBNoError(t, json.Unmarshal([]byte(`{"zonalAddresses":[{"zone":"b","privateIPv4Address":"10.0.2.4","ipv6Address":"2001:db8::b"},{"zone":"a","privateIPv4Address":"10.0.1.4"}]}`), lb.Status.Networking))
+
+	posts := 0
+	path := "/loadbalancer/v1alpha2/projects/test-project/regions/se-sto/loadBalancers"
+	ms.mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Spec map[string]interface{} }
+		if !decodeLBRequest(t, w, r, &body) {
+			return
+		}
+		posts++
+		if _, ok := body.Spec["publicIPRef"]; ok {
+			t.Error("internal load balancer sent publicIPRef")
+		}
+		if body.Spec["scheme"] != "Internal" {
+			t.Errorf("scheme sent = %v", body.Spec["scheme"])
+		}
+		spec, err := json.Marshal(body.Spec)
+		if err != nil {
+			t.Error(err)
+		}
+		lb.Spec = lbtypes.LoadbalancerSpec{}
+		if err := json.Unmarshal(spec, &lb.Spec); err != nil {
+			t.Error(err)
+		}
+		for name, count := range map[string]int{"frontend": len(lb.Spec.FrontendNetwork.Subnets), "backend": len(lb.Spec.BackendNetwork.Subnets)} {
+			if count != 2 {
+				t.Errorf("%s subnets sent = %d, want 2", name, count)
+			}
+		}
+		respondJSON(w, http.StatusCreated, lb)
+	})
+	patches := 0
+	ms.mux.HandleFunc(path+"/test-lb", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPatch {
+			var patch lbtypes.Loadbalancer
+			if !decodeLBRequest(t, w, r, &patch) {
+				return
+			}
+			patches++
+			if patch.Spec.Scheme == nil || *patch.Spec.Scheme != lbtypes.Internal || patch.Spec.PublicIPRef != nil {
+				t.Errorf("patch scheme = %v, public IP = %v", patch.Spec.Scheme, patch.Spec.PublicIPRef)
+			}
+			if !reflect.DeepEqual(patch.Spec.FrontendNetwork, lb.Spec.FrontendNetwork) || !reflect.DeepEqual(patch.Spec.BackendNetwork, lb.Spec.BackendNetwork) {
+				t.Errorf("patch changed the networks: frontend = %#v, backend = %#v", patch.Spec.FrontendNetwork, patch.Spec.BackendNetwork)
+			}
+			if patch.Spec.Listeners == nil || len(*patch.Spec.Listeners) != 1 || (*patch.Spec.Listeners)[0].Port != 5433 {
+				t.Errorf("patch listeners = %#v", patch.Spec.Listeners)
+			}
+			lb.Spec = patch.Spec
+		}
+		respondJSON(w, http.StatusOK, lb)
+	})
+
+	ctx := context.Background()
+	d := schema.TestResourceDataRaw(t, res.Schema, cfg)
+	requireLBSuccess(t, resourceLoadBalancerCreate(ctx, d, config))
+	if posts != 1 {
+		t.Fatalf("posts = %d, want 1", posts)
+	}
+
+	imported := res.TestResourceData()
+	imported.SetId("test-lb")
+	requireLBSuccess(t, resourceLoadBalancerRead(ctx, imported, config))
+	checkLBNoDiff(t, res, imported, cfg, config, "scheme", "public_ip_ref", "frontend_network.", "backend_network.")
+
+	ds := schema.TestResourceDataRaw(t, dataSourceLoadBalancer().Schema, map[string]interface{}{"name": "test-lb"})
+	requireLBSuccess(t, dataSourceLoadBalancerRead(ctx, ds, config))
+	for _, read := range []*schema.ResourceData{imported, ds} {
+		if read.Get("scheme") != "Internal" || read.Get("public_ip_ref") != "" || read.Get("public_ipv4_address") != "" {
+			t.Errorf("read scheme=%v public_ip_ref=%v public_ipv4_address=%v", read.Get("scheme"), read.Get("public_ip_ref"), read.Get("public_ipv4_address"))
+		}
+		checkLBJSON(t, read.Get("zonal_addresses"), `[{"zone":"a","private_ipv4_address":"10.0.1.4","ipv6_address":""},{"zone":"b","private_ipv4_address":"10.0.2.4","ipv6_address":"2001:db8::b"}]`)
+	}
+
+	cfg["listener"].([]interface{})[0].(map[string]interface{})["port"] = 5433
+	diff, err := res.Diff(ctx, imported.State(), terraform.NewResourceConfigRaw(cfg), config)
+	requireLBNoError(t, err)
+	if diff.RequiresNew() {
+		t.Fatal("changing a listener replaces the load balancer")
+	}
+	_, diags := res.Apply(ctx, imported.State(), diff, config)
+	requireLBSuccess(t, diags)
+	if patches != 1 {
+		t.Fatalf("patches = %d, want 1", patches)
+	}
+}
+
+func TestLoadBalancerCreateTimeoutReportsReason(t *testing.T) {
+	const reason = "subnet custom-b is not in zone b"
+	ms, config := newLBTest(t)
+	res := resourceLoadBalancer()
+	timeout := time.Second
+	res.Timeouts.Create = &timeout
+	lb := mockLoadBalancer("test-lb")
+	lb.Status.Conditions = &[]lbtypes.LoadbalancerStatusConditionsItem{{Type: "Ready", Status: "False", Message: reason}}
+	path := "/loadbalancer/v1alpha2/projects/test-project/regions/se-sto/loadBalancers"
+	ms.mux.HandleFunc(path, func(w http.ResponseWriter, _ *http.Request) { respondJSON(w, http.StatusCreated, lb) })
+	ms.mux.HandleFunc(path+"/test-lb", func(w http.ResponseWriter, _ *http.Request) { respondJSON(w, http.StatusOK, lb) })
+
+	ctx := context.Background()
+	diff, err := res.Diff(ctx, nil, terraform.NewResourceConfigRaw(internalLoadBalancerTestConfig()), config)
+	requireLBNoError(t, err)
+	state, diags := res.Apply(ctx, nil, diff, config)
+	if !diags.HasError() || !strings.Contains(diags[0].Summary, reason) {
+		t.Fatalf("diagnostics = %v, want %q", diags, reason)
+	}
+	if state == nil || state.ID != "test-lb" {
+		t.Fatalf("load balancer not kept in state: %v", state)
+	}
+}
+
+func TestLoadBalancerZonesMatch(t *testing.T) {
+	network := func(refs cty.Value, zones ...cty.Value) cty.Value {
+		var subnets []cty.Value
+		for _, zone := range zones {
+			subnets = append(subnets, cty.ObjectVal(map[string]cty.Value{"zone": zone, "subnet_ref": refs}))
+		}
+		return cty.ListVal([]cty.Value{cty.ObjectVal(map[string]cty.Value{"vpc_ref": refs, "subnet": cty.SetVal(subnets)})})
+	}
+	a, b := cty.StringVal("a"), cty.StringVal("b")
+	known, unknown := cty.StringVal("/networking/x"), cty.UnknownVal(cty.String)
+	for _, tc := range []struct {
+		name              string
+		frontend, backend cty.Value
+		wantError         bool
+	}{
+		{"same zones", network(known, a, b), network(known, b, a), false},
+		{"different zones", network(known, a), network(known, a, b), true},
+		{"different zones with unknown references", network(unknown, a), network(unknown, b), true},
+		{"unknown zone", network(known, a), network(known, unknown), false},
+		{"unknown block", network(known, a), cty.UnknownVal(network(known, a).Type()), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateLoadBalancerZones(cty.ObjectVal(map[string]cty.Value{"frontend_network": tc.frontend, "backend_network": tc.backend}))
+			if (err != nil) != tc.wantError {
+				t.Fatalf("error = %v, want error %v", err, tc.wantError)
+			}
+		})
+	}
+}
+
+func TestLoadBalancerSchemeValidation(t *testing.T) {
+	const publicIP = "/networking/projects/test-project/regions/se-sto/publicIPs/test-pip"
+	external := func() map[string]interface{} { return loadBalancerTestConfig(true) }
+	for _, tc := range []struct {
+		name      string
+		base      func() map[string]interface{}
+		change    func(map[string]interface{})
+		wantError string
+	}{
+		{"internal", internalLoadBalancerTestConfig, func(map[string]interface{}) {}, ""},
+		{"internal with a public IP", internalLoadBalancerTestConfig, func(c map[string]interface{}) { c["public_ip_ref"] = publicIP }, "public_ip_ref is not allowed"},
+		{"internal without a frontend", internalLoadBalancerTestConfig, func(c map[string]interface{}) { delete(c, "frontend_network") }, "frontend_network is required"},
+		{"internal without a backend", internalLoadBalancerTestConfig, func(c map[string]interface{}) { delete(c, "backend_network") }, "backend_network is required"},
+		{"external by default", external, func(map[string]interface{}) {}, ""},
+		{"external", external, func(c map[string]interface{}) { c["scheme"] = "External" }, ""},
+		{"external without a public IP", external, func(c map[string]interface{}) { delete(c, "public_ip_ref") }, "public_ip_ref is required"},
+		{"external with a frontend", external, func(c map[string]interface{}) { c["frontend_network"] = c["backend_network"] }, "frontend_network is only allowed"},
+		{"unknown scheme", external, func(c map[string]interface{}) { c["scheme"] = "internal" }, "scheme"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := tc.base()
+			tc.change(cfg)
+			if got := checkLBValidation(t, resourceLoadBalancer(), cfg, tc.wantError != ""); !strings.Contains(got, tc.wantError) {
+				t.Errorf("error = %s, want %q", got, tc.wantError)
+			}
+		})
+	}
+}
+
+func TestLoadBalancerSchemeDiff(t *testing.T) {
+	res := resourceLoadBalancer()
+	for _, tc := range []struct {
+		name, oldScheme string
+		cfg             map[string]interface{}
+		wantReplace     bool
+	}{
+		{"state from an older provider", "", loadBalancerTestConfig(true), false},
+		{"external unchanged", "External", loadBalancerTestConfig(true), false},
+		{"external to internal", "External", internalLoadBalancerTestConfig(), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := schema.TestResourceDataRaw(t, res.Schema, loadBalancerTestConfig(true))
+			d.SetId("test-lb")
+			state := d.State()
+			if tc.oldScheme == "" {
+				delete(state.Attributes, "scheme")
+			}
+			diff, err := res.Diff(context.Background(), state, terraform.NewResourceConfigRaw(tc.cfg), nil)
+			requireLBNoError(t, err)
+			if got := diff != nil && diff.RequiresNew(); got != tc.wantReplace {
+				t.Fatalf("RequiresNew = %v, want %v; diff=%#v", got, tc.wantReplace, diff)
+			}
+		})
+	}
+}
+
+func TestLoadBalancerSchemeUnknownValues(t *testing.T) {
+	const unknown = "74D93920-ED26-11E3-AC10-0800200C9A66"
+	for name, cfg := range map[string]map[string]interface{}{"external": loadBalancerTestConfig(true), "internal": internalLoadBalancerTestConfig(), "scheme": internalLoadBalancerTestConfig()} {
+		t.Run(name, func(t *testing.T) {
+			if name == "external" {
+				cfg["public_ip_ref"] = unknown
+			}
+			if name == "scheme" {
+				cfg["scheme"] = unknown
+				delete(cfg, "frontend_network")
+			}
+			for _, key := range []string{"frontend_network", "backend_network"} {
+				if blocks, ok := cfg[key].([]interface{}); ok {
+					block := blocks[0].(map[string]interface{})
+					block["vpc_ref"] = unknown
+					for _, subnet := range block["subnet"].([]interface{}) {
+						subnet.(map[string]interface{})["subnet_ref"] = unknown
+					}
+				}
+			}
+			checkLBValidation(t, resourceLoadBalancer(), cfg, false)
+		})
+	}
+}
+
+func TestLoadBalancerReadKeepsStateOnGatewayNotFound(t *testing.T) {
+	ms, config := newLBTest(t)
+	ms.mux.HandleFunc("/loadbalancer/v1alpha2/projects/test-project/regions/se-sto/loadBalancers/test-lb", func(w http.ResponseWriter, _ *http.Request) {
+		respondJSON(w, http.StatusNotFound, map[string]string{"reason": "Not Found"})
+	})
+	d := resourceLoadBalancer().TestResourceData()
+	d.SetId("test-lb")
+	if diags := resourceLoadBalancerRead(context.Background(), d, config); !diags.HasError() {
+		t.Error("expected an error")
+	}
+	if d.Id() != "test-lb" {
+		t.Errorf("id = %q, want the load balancer kept in state", d.Id())
 	}
 }

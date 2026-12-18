@@ -11,7 +11,7 @@ description: |-
 Provides an evroc load balancer with TCP, HTTP, HTTPS, and TLS listeners for distributing traffic across backend services.
 
 
-If `backend_network` is omitted, the load balancer attaches to the default VPC
+If `backend_network` is omitted, an external load balancer attaches to the default VPC
 and the default subnet in every zone. For backend VMs in a custom VPC, configure
 that VPC and its subnets explicitly. The load balancer deploys only to zones with
 a configured subnet. Backend networking is immutable; adding, changing, or
@@ -45,6 +45,72 @@ resource "evroc_loadbalancer" "cluster" {
   }
 }
 ```
+
+## Internal load balancers
+
+Set `scheme = "Internal"` to reach the load balancer on private addresses in your
+VPC instead of a public IP:
+
+```terraform
+resource "evroc_loadbalancer" "db" {
+  name   = "db-lb"
+  scheme = "Internal"
+
+  frontend_network {
+    vpc_ref = evroc_vpc.main.fqid
+
+    subnet {
+      zone       = "a"
+      subnet_ref = evroc_subnet.main["a"].fqid
+    }
+    subnet {
+      zone       = "b"
+      subnet_ref = evroc_subnet.main["b"].fqid
+    }
+  }
+
+  backend_network {
+    vpc_ref = evroc_vpc.main.fqid
+
+    subnet {
+      zone       = "a"
+      subnet_ref = evroc_subnet.main["a"].fqid
+    }
+    subnet {
+      zone       = "b"
+      subnet_ref = evroc_subnet.main["b"].fqid
+    }
+  }
+
+  listener {
+    name       = "postgres"
+    protocol   = "TCP"
+    port       = 5432
+    route_refs = [evroc_lb_l4_route.db.fqid]
+  }
+}
+
+output "db_addresses" {
+  value = { for a in evroc_loadbalancer.db.zonal_addresses : a.zone => a.private_ipv4_address }
+}
+```
+
+The load balancer takes its addresses from the `frontend_network` subnets and
+connects to your VMs from the `backend_network` subnets. Both blocks must use the
+same VPC and cover the same zones. They can use the same subnets. Clients in a
+zone that the load balancer doesn't cover can't reach it.
+
+In each zone, allow for up to 11 addresses in the frontend subnet and 10 in the
+backend subnet, plus a few spare for updates.
+
+Allow inbound traffic from the backend subnets in your VMs' security groups. Other
+VMs in those subnets can then connect directly too. To avoid that, use backend
+subnets with no VMs in them. Don't set `public_ip_ref`.
+
+If a frontend subnet is IPv6-only, its `private_ipv4_address` is empty.
+
+Changing the scheme, VPC, subnets, or zones replaces the load balancer, and its
+addresses can change. Changing listeners keeps the same addresses.
 
 ## HTTP and HTTPS listeners
 

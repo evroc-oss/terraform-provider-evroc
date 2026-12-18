@@ -199,8 +199,8 @@ func storageRef(client *evroc.Client, kind, name string) string {
 func BuildCustomDiskImageCreateRequest(client *evroc.Client, name, bucket, serviceAccount, objectPath, objectVersion, architecture string, defaultSizeGB int, description, osName, osVersion, imageVersion string, userLabels map[string]string) *computetypes.CustomDiskImageRequest {
 	builder := compute.NewCustomDiskImageBuilder(name,
 		storageRef(client, "buckets", bucket),
-		storageRef(client, "bucketServiceAccounts", serviceAccount),
 		objectPath).
+		WithBucketServiceAccount(storageRef(client, "bucketServiceAccounts", serviceAccount)).
 		WithDefaultDiskSizeGB(int32(defaultSizeGB)).
 		WithArchitecture(architecture)
 	if objectVersion != "" {

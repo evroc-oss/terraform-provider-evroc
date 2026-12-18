@@ -20,6 +20,7 @@ func mockLoadBalancer(name string) *lbtypes.Loadbalancer {
 	region := "se-sto"
 	uid := openapi_types.UUID{}
 	ip := "203.0.113.10"
+	publicIPRef := "/networking/projects/test-project/regions/se-sto/publicIPs/test-pip"
 	port := int32(80)
 	protocol := lbtypes.LoadbalancerSpecListenersItemProtocol("TCP")
 	listeners := []lbtypes.LoadbalancerSpecListenersItem{
@@ -36,7 +37,7 @@ func mockLoadBalancer(name string) *lbtypes.Loadbalancer {
 			Uid:               uid,
 		},
 		Spec: lbtypes.LoadbalancerSpec{
-			PublicIPRef: "/networking/projects/test-project/regions/se-sto/publicIPs/test-pip",
+			PublicIPRef: &publicIPRef,
 			Listeners:   &listeners,
 		},
 		Status: lbtypes.LoadbalancerStatus{

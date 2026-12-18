@@ -11,7 +11,7 @@ description: |-
 Provides an evroc load balancer with TCP, HTTP, HTTPS, and TLS listeners for distributing traffic across backend services.
 
 
-If `backend_network` is omitted, the load balancer attaches to the default VPC
+If `backend_network` is omitted, an external load balancer attaches to the default VPC
 and the default subnet in every zone. For backend VMs in a custom VPC, configure
 that VPC and its subnets explicitly. The load balancer deploys only to zones with
 a configured subnet. Backend networking is immutable; adding, changing, or
@@ -45,6 +45,72 @@ resource "evroc_loadbalancer" "cluster" {
   }
 }
 ```
+
+## Internal load balancers
+
+Set `scheme = "Internal"` to reach the load balancer on private addresses in your
+VPC instead of a public IP:
+
+```terraform
+resource "evroc_loadbalancer" "db" {
+  name   = "db-lb"
+  scheme = "Internal"
+
+  frontend_network {
+    vpc_ref = evroc_vpc.main.fqid
+
+    subnet {
+      zone       = "a"
+      subnet_ref = evroc_subnet.main["a"].fqid
+    }
+    subnet {
+      zone       = "b"
+      subnet_ref = evroc_subnet.main["b"].fqid
+    }
+  }
+
+  backend_network {
+    vpc_ref = evroc_vpc.main.fqid
+
+    subnet {
+      zone       = "a"
+      subnet_ref = evroc_subnet.main["a"].fqid
+    }
+    subnet {
+      zone       = "b"
+      subnet_ref = evroc_subnet.main["b"].fqid
+    }
+  }
+
+  listener {
+    name       = "postgres"
+    protocol   = "TCP"
+    port       = 5432
+    route_refs = [evroc_lb_l4_route.db.fqid]
+  }
+}
+
+output "db_addresses" {
+  value = { for a in evroc_loadbalancer.db.zonal_addresses : a.zone => a.private_ipv4_address }
+}
+```
+
+The load balancer takes its addresses from the `frontend_network` subnets and
+connects to your VMs from the `backend_network` subnets. Both blocks must use the
+same VPC and cover the same zones. They can use the same subnets. Clients in a
+zone that the load balancer doesn't cover can't reach it.
+
+In each zone, allow for up to 11 addresses in the frontend subnet and 10 in the
+backend subnet, plus a few spare for updates.
+
+Allow inbound traffic from the backend subnets in your VMs' security groups. Other
+VMs in those subnets can then connect directly too. To avoid that, use backend
+subnets with no VMs in them. Don't set `public_ip_ref`.
+
+If a frontend subnet is IPv6-only, its `private_ipv4_address` is empty.
+
+Changing the scheme, VPC, subnets, or zones replaces the load balancer, and its
+addresses can change. Changing listeners keeps the same addresses.
 
 ## HTTP and HTTPS listeners
 
@@ -123,13 +189,15 @@ address must stay the same.
 
 - `listener` (Block Set, Min: 1) List of listeners (port mappings) for the load balancer. (see [below for nested schema](#nestedblock--listener))
 - `name` (String) Name of the load balancer. Must be unique within the project. Changing this forces a new resource to be created.
-- `public_ip_ref` (String) Fully qualified reference to the public IP for the load balancer (e.g., evroc_public_ip.my_ip.fqid). Changing this forces a new resource to be created.
 
 ### Optional
 
-- `backend_network` (Block List, Max: 1) VPC and subnets for reaching backend VMs. If omitted, the load balancer attaches to the default VPC in every zone. When specified, the load balancer deploys only to the zones with a configured subnet. Changing this forces a new resource to be created. (see [below for nested schema](#nestedblock--backend_network))
+- `backend_network` (Block List, Max: 1) VPC and subnets for reaching backend VMs. Required when scheme is Internal. If omitted for an external load balancer, it attaches to the default VPC in every zone. When specified, the load balancer deploys only to the zones with a configured subnet. Changing this forces a new resource to be created. (see [below for nested schema](#nestedblock--backend_network))
+- `frontend_network` (Block List, Max: 1) VPC and subnets that an internal load balancer takes its addresses from. Required when scheme is Internal, not allowed otherwise. Must use the same VPC and zones as backend_network. Changing this forces a new resource to be created. (see [below for nested schema](#nestedblock--frontend_network))
 - `project` (String) Project this resource belongs to. Defaults to the provider project. Changing this forces a new resource to be created.
+- `public_ip_ref` (String) Fully qualified reference to the public IP for the load balancer (e.g., evroc_public_ip.my_ip.fqid). Required when scheme is External, not allowed when it is Internal. Changing this forces a new resource to be created.
 - `region` (String) Region where the load balancer is created. Defaults to provider region. Changing this forces a new resource to be created.
+- `scheme` (String) How clients reach the load balancer. External uses a public IP. Internal uses private addresses in your VPC. Defaults to External. Changing this forces a new resource to be created.
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 - `user_labels` (Map of String) User-defined labels (key/value pairs) for organizing and selecting resources.
 
@@ -139,8 +207,9 @@ address must stay the same.
 - `fqid` (String) Fully qualified resource ID (FQID). Use this to reference this resource from other resources.
 - `id` (String) The ID of this resource.
 - `lb_id` (String) Unique identifier (UUID) of the load balancer.
-- `public_ipv4_address` (String) Assigned public IPv4 address of the load balancer.
+- `public_ipv4_address` (String) Assigned public IPv4 address of the load balancer. Empty for an internal load balancer.
 - `system_labels` (Map of String) System-managed labels automatically set by evroc (read-only).
+- `zonal_addresses` (List of Object) Private addresses of an internal load balancer, one entry per zone, ordered by zone. (see [below for nested schema](#nestedatt--zonal_addresses))
 
 <a id="nestedblock--listener"></a>
 ### Nested Schema for `listener`
@@ -183,6 +252,24 @@ Required:
 
 
 
+<a id="nestedblock--frontend_network"></a>
+### Nested Schema for `frontend_network`
+
+Required:
+
+- `subnet` (Block Set, Min: 1) Subnets to allocate addresses from, with one subnet per zone. Changing this forces a new resource to be created. (see [below for nested schema](#nestedblock--frontend_network--subnet))
+- `vpc_ref` (String) Fully qualified reference to the VPC that clients connect from. Changing this forces a new resource to be created.
+
+<a id="nestedblock--frontend_network--subnet"></a>
+### Nested Schema for `frontend_network.subnet`
+
+Required:
+
+- `subnet_ref` (String) Fully qualified reference to the subnet in this zone. Changing this forces a new resource to be created.
+- `zone` (String) Zone to deploy to: a, b, or c. Changing this forces a new resource to be created.
+
+
+
 <a id="nestedblock--timeouts"></a>
 ### Nested Schema for `timeouts`
 
@@ -191,3 +278,13 @@ Optional:
 - `create` (String)
 - `delete` (String)
 - `update` (String)
+
+
+<a id="nestedatt--zonal_addresses"></a>
+### Nested Schema for `zonal_addresses`
+
+Read-Only:
+
+- `ipv6_address` (String)
+- `private_ipv4_address` (String)
+- `zone` (String)

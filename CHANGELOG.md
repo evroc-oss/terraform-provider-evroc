@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-18
+
+### Added
+- `evroc_loadbalancer`: internal load balancers, with `scheme = "Internal"` and `frontend_network`. The addresses are in `zonal_addresses`
+- `evroc_loadbalancer` data source: `scheme` and `zonal_addresses`
+
+### Changed
+- Use evroc Go SDK v0.15.0
+- `evroc_loadbalancer`: `public_ip_ref` is only required for external load balancers
+- `evroc_loadbalancer`: if creation times out, the error includes the reason the load balancer isn't ready
+
+### Fixed
+- Recognize a deleted resource when the API gives a 404 reason other than `NotFound`, such as `NOT_FOUND`
+- `evroc_security_group`: the documentation for `remote_subnet` now says it needs an FQID
+
 ## [0.12.0] - 2026-12-09
 
 ### Added
@@ -336,7 +351,7 @@ Initial public release of the evroc Terraform Provider.
 - Terraform Plugin SDK v2.40.0
 - Go 1.25.0
 
-[Unreleased]: https://github.com/evroc-oss/terraform-provider-evroc/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/evroc-oss/terraform-provider-evroc/compare/v0.13.0...HEAD
 [0.11.0]: https://github.com/evroc-oss/terraform-provider-evroc/releases/tag/v0.11.0
 [0.10.2]: https://github.com/evroc-oss/terraform-provider-evroc/releases/tag/v0.10.2
 [0.10.1]: https://github.com/evroc-oss/terraform-provider-evroc/releases/tag/v0.10.1
@@ -360,3 +375,4 @@ Initial public release of the evroc Terraform Provider.
 [0.9.8]: https://github.com/evroc-oss/terraform-provider-evroc/releases/tag/v0.9.8
 [0.10.0]: https://github.com/evroc-oss/terraform-provider-evroc/releases/tag/v0.10.0
 [0.12.0]: https://github.com/evroc-oss/terraform-provider-evroc/releases/tag/v0.12.0
+[0.13.0]: https://github.com/evroc-oss/terraform-provider-evroc/releases/tag/v0.13.0

@@ -63,7 +63,7 @@ func securityGroupRuleResource() *schema.Resource {
 			"remote_subnet": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "Name of a remote subnet to allow traffic to/from. Mutually exclusive with remote_ip and remote_security_group.",
+				Description: "FQID of a remote subnet to allow traffic to/from. Mutually exclusive with remote_ip and remote_security_group.",
 			},
 		},
 	}

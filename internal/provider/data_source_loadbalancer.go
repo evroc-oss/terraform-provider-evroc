@@ -44,7 +44,12 @@ func dataSourceLoadBalancer() *schema.Resource {
 			"public_ip_ref": {
 				Type:        schema.TypeString,
 				Computed:    true,
-				Description: "Fully qualified reference to the public IP for the load balancer.",
+				Description: "Fully qualified reference to the public IP for the load balancer. Empty for an internal load balancer.",
+			},
+			"scheme": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "How clients reach the load balancer: External or Internal.",
 			},
 			"listener": {
 				Type:        schema.TypeList,
@@ -114,8 +119,9 @@ func dataSourceLoadBalancer() *schema.Resource {
 			"public_ipv4_address": {
 				Type:        schema.TypeString,
 				Computed:    true,
-				Description: "Assigned public IPv4 address of the load balancer.",
+				Description: "Assigned public IPv4 address of the load balancer. Empty for an internal load balancer.",
 			},
+			"zonal_addresses": loadBalancerZonalAddressesSchema(),
 		},
 	}
 }
@@ -143,7 +149,9 @@ func dataSourceLoadBalancerRead(ctx context.Context, d *schema.ResourceData, met
 	diags = setDiag(d, "region", derefString(lb.Metadata.Region), diags)
 	diags = setDiag(d, "lb_id", lb.Metadata.Uid.String(), diags)
 	diags = setDiag(d, "created_at", lb.Metadata.CreationTimestamp.Format(time.RFC3339), diags)
-	diags = setDiag(d, "public_ip_ref", lb.Spec.PublicIPRef, diags)
+	diags = setDiag(d, "public_ip_ref", derefString(lb.Spec.PublicIPRef), diags)
+	diags = setDiag(d, "scheme", flattenLoadBalancerScheme(lb.Spec.Scheme), diags)
+	diags = setDiag(d, "zonal_addresses", flattenLoadBalancerZonalAddresses(lb.Status.Networking), diags)
 	diags = setDiag(d, "listener", flattenLoadBalancerListeners(lb.Spec.Listeners), diags)
 
 	diags = setDiag(d, "user_labels", flattenLabels(lb.Metadata.UserLabels), diags)

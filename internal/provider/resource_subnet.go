@@ -241,7 +241,7 @@ func resourceSubnetCreate(ctx context.Context, d *schema.ResourceData, meta inte
 			}
 			if current.Status.Conditions != nil {
 				for _, condition := range *current.Status.Conditions {
-					if condition.Type == "Ready" && condition.Status == "True" {
+					if condition.Type == readyCondition && condition.Status == "True" {
 						return current, ready, nil
 					}
 				}

@@ -31,10 +31,12 @@ Get information about an existing evroc load balancer.
 - `id` (String) The ID of this resource.
 - `lb_id` (String) Unique identifier (UUID) of the load balancer.
 - `listener` (List of Object) List of listeners (port mappings) for the load balancer. (see [below for nested schema](#nestedatt--listener))
-- `public_ip_ref` (String) Fully qualified reference to the public IP for the load balancer.
-- `public_ipv4_address` (String) Assigned public IPv4 address of the load balancer.
+- `public_ip_ref` (String) Fully qualified reference to the public IP for the load balancer. Empty for an internal load balancer.
+- `public_ipv4_address` (String) Assigned public IPv4 address of the load balancer. Empty for an internal load balancer.
+- `scheme` (String) How clients reach the load balancer: External or Internal.
 - `system_labels` (Map of String) System-managed labels (read-only).
 - `user_labels` (Map of String) User-defined labels (key/value pairs).
+- `zonal_addresses` (List of Object) Private addresses of an internal load balancer, one entry per zone, ordered by zone. (see [below for nested schema](#nestedatt--zonal_addresses))
 
 <a id="nestedatt--listener"></a>
 ### Nested Schema for `listener`
@@ -53,3 +55,14 @@ Read-Only:
 Read-Only:
 
 - `certificate_ref` (String)
+
+
+
+<a id="nestedatt--zonal_addresses"></a>
+### Nested Schema for `zonal_addresses`
+
+Read-Only:
+
+- `ipv6_address` (String)
+- `private_ipv4_address` (String)
+- `zone` (String)
