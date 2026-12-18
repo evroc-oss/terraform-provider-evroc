@@ -6,6 +6,7 @@ package provider
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"testing"
 
 	evroc "github.com/evroc-oss/evroc-go-sdk"
@@ -28,6 +29,16 @@ func TestIsNotFoundError(t *testing.T) {
 			name:     "wrapped ErrNotFound",
 			err:      fmt.Errorf("resource lookup failed: %w", evroc.ErrNotFound),
 			expected: true,
+		},
+		{
+			name:     "404 with another API reason",
+			err:      &evroc.APIError{StatusCode: http.StatusNotFound, Reason: "NOT_FOUND"},
+			expected: true,
+		},
+		{
+			name:     "404 from the API gateway",
+			err:      fmt.Errorf("resource lookup failed: %w", &evroc.APIError{StatusCode: http.StatusNotFound, Reason: "Not Found"}),
+			expected: false,
 		},
 		{
 			name:     "generic error",

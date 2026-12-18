@@ -91,7 +91,7 @@ func TestResourceSchemas(t *testing.T) {
 		{
 			name:           "evroc_loadbalancer",
 			resource:       resourceLoadBalancer(),
-			requiredFields: []string{"name", "public_ip_ref", "listener"},
+			requiredFields: []string{"name", "listener"},
 			optionalFields: []string{"region", "user_labels"},
 			computedFields: []string{"lb_id", "system_labels", "created_at", "fqid"},
 		},
@@ -660,7 +660,7 @@ func TestResourceForceNewFields(t *testing.T) {
 		{
 			name:           "evroc_loadbalancer",
 			resource:       resourceLoadBalancer(),
-			forceNewFields: []string{"name", "public_ip_ref"},
+			forceNewFields: []string{"name", "public_ip_ref", "scheme", "frontend_network", "backend_network"},
 			mutableFields:  []string{"listener", "user_labels"},
 		},
 		{

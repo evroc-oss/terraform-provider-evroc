@@ -226,7 +226,7 @@ func resourceCustomDiskImageRead(ctx context.Context, d *schema.ResourceData, me
 	diags = setDiag(d, "created_at", image.Metadata.CreationTimestamp.Format(time.RFC3339), diags)
 
 	diags = setDiag(d, "bucket", image.Spec.Source.BucketRef, diags)
-	diags = setDiag(d, "bucket_service_account", image.Spec.Source.ServiceAccountRef, diags)
+	diags = setDiag(d, "bucket_service_account", derefString(image.Spec.Source.ServiceAccountRef), diags)
 	diags = setDiag(d, "object_path", image.Spec.Source.Path, diags)
 	diags = setDiag(d, "object_version", derefString(image.Spec.Source.Version), diags)
 	diags = setDiag(d, "default_disk_size", customDiskImageSizeGB(image.Spec.DefaultDiskSize), diags)

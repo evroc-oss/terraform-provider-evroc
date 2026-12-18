@@ -49,7 +49,7 @@ func TestResourceCustomDiskImageLifecycle(t *testing.T) {
 			// Names are expanded to FQIDs in the client's project and region.
 			created := mock.created
 			src := created.Spec.Source
-			if src.BucketRef != bucketRef || src.ServiceAccountRef != saRef || src.Path != "images/node-v1.qcow2" || src.Version == nil || *src.Version != "v3" {
+			if src.BucketRef != bucketRef || derefString(src.ServiceAccountRef) != saRef || src.Path != "images/node-v1.qcow2" || src.Version == nil || *src.Version != "v3" {
 				t.Fatalf("source sent = %+v", src)
 			}
 			if created.Spec.DefaultDiskSize.Amount != 50 || created.Spec.DefaultDiskSize.Unit != "GB" || created.Spec.Architecture != "amd64" {
